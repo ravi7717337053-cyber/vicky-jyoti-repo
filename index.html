@@ -77,6 +77,8 @@ nav{gap:clamp(6px,2vw,26px)}nav a{font-size:.74rem;padding:8px 10px;border-radiu
 .gcard i{font-style:normal;font-size:2rem}.gcard b{display:block;font:600 1.4rem 'Cormorant Garamond',serif;color:var(--head);margin:6px 0 4px}.gcard span{font-size:.88rem;color:var(--muted);line-height:1.5}
 .video-sec{background:radial-gradient(ellipse at top,#76283a,#350b15);color:#fff6e9;text-align:center}.video-sec .section-head h2{color:var(--gold2)}.video-sec .section-head p{color:#ead7c6}.video-sec .section-head .eyebrow{color:var(--gold)}
 .vframe{width:min(100%,340px);margin:0 auto;padding:8px;border:2px solid var(--gold);border-radius:22px;background:rgba(215,180,106,.12);box-shadow:0 24px 60px #0008,0 0 0 9px rgba(215,180,106,.1)}.vframe video{display:block;width:100%;height:auto;border-radius:14px;background:#000}.vnote{font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:#e4cfc0;margin:22px 0 0}
+.music{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;width:34px;height:34px;border-radius:50%;border:1px solid var(--gold);background:rgba(75,16,28,.88);color:var(--gold2);font-size:16px;line-height:1;z-index:70;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(6px);transition:opacity .3s,box-shadow .3s}.music.on{animation:beat 1.6s infinite;box-shadow:0 0 0 4px rgba(215,180,106,.25)}.music:not(.on){opacity:.8}.music:not(.on):after{content:"";position:absolute;width:22px;height:2px;background:var(--gold2);transform:rotate(-45deg)}
+nav{padding-left:50px;padding-right:50px}
 </style>
 </head>
 <body class="locked">
@@ -93,7 +95,8 @@ nav{gap:clamp(6px,2vw,26px)}nav a{font-size:.74rem;padding:8px 10px;border-radiu
  <button class="primary" id="openEnv">Open the envelope ✉</button>
  
 </div></div>
-<div class="progress" id="progress"></div><div class="floaters" id="floaters"></div><button class="totop" id="totop" aria-label="Back to top">↑</button>
+<div class="progress" id="progress"></div>
+<button class="music" id="music" aria-label="Play or pause music" title="Music">♪</button><audio id="bgm" loop preload="metadata" src="mangal-rang.mp3"></audio><input type="file" id="musicFile" accept="audio/*" hidden><div class="floaters" id="floaters"></div><button class="totop" id="totop" aria-label="Back to top">↑</button>
 <header class="hero" id="home">
  <div class="frame"></div><div class="hero-inner">
   <div class="hero-photo"><img id="heroPhoto" alt="Mr and Mrs Mishra"></div>
@@ -224,10 +227,19 @@ const wd=new Date(2026,11,3),cEl=document.getElementById('count');
 function tick(){const now=new Date(),past=now>=wd,d=Math.floor(Math.abs(now-wd)/1000),p=[Math.floor(d/86400),Math.floor(d%86400/3600),Math.floor(d%3600/60),d%60];cEl.innerHTML='<div class="clabel">'+(past?'Happily married for':'Counting down to the big day')+'</div><div class="cbox">'+['Days','Hours','Mins','Secs'].map((l,i)=>'<div><b>'+String(p[i]).padStart(2,'0')+'</b><small>'+l+'</small></div>').join('')+'</div>';}
 tick();setInterval(tick,1000);
 const intro=document.getElementById('intro');
-function openEnv(){if(intro.classList.contains('open'))return;intro.classList.add('open');setTimeout(()=>{intro.classList.add('go');document.body.classList.remove('locked');scrollTo(0,0);confetti();},2300);setTimeout(()=>intro.remove(),3600);}
+function openEnv(){if(intro.classList.contains('open'))return;intro.classList.add('open');opened=true;if(!noSrc){bgm.volume=.7;bgm.play().catch(()=>{});}setTimeout(()=>{intro.classList.add('go');document.body.classList.remove('locked');scrollTo(0,0);confetti();},2300);setTimeout(()=>intro.remove(),3600);}
 document.getElementById('envBox').addEventListener('click',openEnv);document.getElementById('openEnv').addEventListener('click',openEnv);
 const wv=document.getElementById('wvid');rv(document.querySelector('.vframe'),'fz');new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)wv.pause();}),{threshold:.1}).observe(wv);
 const g0=document.querySelector('#gallery .photo img');if(g0)document.getElementById('heroPhoto').src=g0.src;
 document.querySelectorAll('.gcard').forEach((el,i)=>rv(el,'fz',i*100));
+const bgm=document.getElementById('bgm'),mb=document.getElementById('music'),mf=document.getElementById('musicFile');let noSrc=false,opened=false,resume=false;bgm.volume=.7;
+function mdb(){return new Promise((res,rej)=>{try{const q=indexedDB.open('wedding-music',1);q.onupgradeneeded=()=>q.result.createObjectStore('m');q.onsuccess=()=>res(q.result);q.onerror=()=>rej();}catch(x){rej();}});}
+async function loadSong(){try{const d=await mdb();d.transaction('m').objectStore('m').get('song').onsuccess=e=>{if(e.target.result){bgm.src=URL.createObjectURL(e.target.result);noSrc=false;if(opened)bgm.play().catch(()=>{});}};}catch(x){}}
+bgm.addEventListener('error',()=>{if(bgm.getAttribute('src')==='mangal-rang.mp3'){noSrc=true;loadSong();}});
+bgm.addEventListener('play',()=>mb.classList.add('on'));bgm.addEventListener('pause',()=>mb.classList.remove('on'));
+mb.addEventListener('click',()=>{if(noSrc){mf.click();return;}if(bgm.paused)bgm.play().catch(()=>{});else{resume=false;bgm.pause();}});
+mf.addEventListener('change',async()=>{const f=mf.files[0];if(!f)return;bgm.src=URL.createObjectURL(f);noSrc=false;bgm.play().catch(()=>{});try{const d=await mdb();d.transaction('m','readwrite').objectStore('m').put(f,'song');}catch(x){}mf.value='';});
+wv.addEventListener('play',()=>{if(!bgm.paused){bgm.pause();resume=true;}});
+wv.addEventListener('pause',()=>{if(resume){resume=false;bgm.play().catch(()=>{});}});wv.addEventListener('ended',()=>{if(resume){resume=false;bgm.play().catch(()=>{});}});
 </script>
 </body></html>
